@@ -1,0 +1,851 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>LearnMate 架构与数据流图册</title>
+<style>
+  :root{
+    --bg:#f6f7f9; --card:#ffffff; --ink:#1f2937; --muted:#6b7280;
+    --line:#e5e7eb; --blue:#2563eb; --cyan:#0891b2; --violet:#7c3aed;
+    --orange:#ea580c; --green:#16a34a; --pink:#db2777; --amber:#d97706;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:"Microsoft YaHei","PingFang SC","Segoe UI",system-ui,sans-serif;
+    line-height:1.7; -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1240px;margin:0 auto;padding:44px 24px 80px}
+  header h1{font-size:30px;margin:0 0 8px;letter-spacing:.5px}
+  header p{margin:0;color:var(--muted);font-size:14px}
+  .meta{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+  .tag{
+    font-size:12px;padding:4px 10px;border-radius:999px;
+    background:#eef2ff;color:#4338ca;border:1px solid #e0e7ff;
+  }
+  section{
+    background:var(--card);border:1px solid var(--line);border-radius:14px;
+    padding:26px 28px;margin-top:26px;box-shadow:0 1px 2px rgba(16,24,40,.04);
+  }
+  h2{font-size:19px;margin:0 0 4px;display:flex;align-items:center;gap:10px}
+  h2 .no{
+    display:inline-flex;width:26px;height:26px;border-radius:8px;
+    background:var(--blue);color:#fff;font-size:13px;align-items:center;justify-content:center;
+    flex:0 0 auto;
+  }
+  .sub{color:var(--muted);font-size:13px;margin:0 0 18px}
+  svg{width:100%;height:auto;display:block}
+  .notes{margin:16px 0 0;padding-left:18px;color:#374151;font-size:14px}
+  .notes li{margin:6px 0}
+  .notes b{color:#111827}
+  table{width:100%;border-collapse:collapse;font-size:13.5px;margin-top:14px}
+  th,td{border:1px solid var(--line);padding:9px 12px;text-align:left;vertical-align:top}
+  th{background:#f9fafb;font-weight:600;color:#111827}
+  code{
+    font-family:Consolas,"Courier New",monospace;font-size:12.5px;
+    background:#f3f4f6;border:1px solid #e5e7eb;border-radius:5px;padding:1px 6px;color:#7c2d12;
+  }
+  .ok{color:#15803d;font-weight:600}
+  .warn{color:#b45309;font-weight:600}
+  .bad{color:#b91c1c;font-weight:600}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  @media(max-width:900px){.grid2{grid-template-columns:1fr}}
+  .kv{font-size:13.5px;color:#374151}
+  .kv div{padding:6px 0;border-bottom:1px dashed var(--line)}
+  .kv div:last-child{border-bottom:none}
+  .kv span{color:var(--muted);display:inline-block;min-width:96px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>LearnMate 智能助教系统 · 架构与数据流图册</h1>
+  <p>基于 LangGraph + FastAPI + Milvus 的多 Agent 教育问答系统 —— 项目实跑后整理</p>
+  <div class="meta">
+    <span class="tag">Python 3.10 / FastAPI 0.110</span>
+    <span class="tag">LangGraph 1.1</span>
+    <span class="tag">Vue 3 + Vite 5</span>
+    <span class="tag">PostgreSQL 15</span>
+    <span class="tag">Milvus 2.4 (Hybrid)</span>
+    <span class="tag">DeepSeek Chat</span>
+    <span class="tag">MCP (streamable-http)</span>
+  </div>
+</header>
+
+<!-- ============ 1. 分层架构 ============ -->
+<section>
+  <h2><span class="no">1</span>系统分层架构</h2>
+  <p class="sub">自顶向下六层：接入 → 接口 → 编排 → Agent → 能力 → 数据。跨层只允许“上层调下层”，同层不互相调用。</p>
+
+  <svg viewBox="0 0 1160 760" role="img" aria-label="LearnMate 分层架构图">
+    <defs>
+      <marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+        <path d="M0,0 L10,5 L0,10 z" fill="#9ca3af"/>
+      </marker>
+      <style>
+        .lb{font-size:13px;font-weight:700}
+        .bx{font-size:12.5px;fill:#1f2937}
+        .bx-s{font-size:11.5px;fill:#4b5563}
+        .sm{font-size:11px;fill:#6b7280}
+        .mono{font-family:Consolas,monospace;font-size:11px;fill:#6b7280}
+      </style>
+    </defs>
+
+    <!-- Layer 1 -->
+    <rect x="40" y="30" width="1080" height="92" rx="12" fill="#eff6ff" stroke="#bfdbfe"/>
+    <rect x="40" y="30" width="104" height="92" rx="12" fill="#dbeafe"/>
+    <text x="92" y="70" text-anchor="middle" class="lb" fill="#1d4ed8">接入层</text>
+    <text x="92" y="90" text-anchor="middle" class="sm" fill="#3b82f6">浏览器 SPA</text>
+    <rect x="164" y="46" width="200" height="60" rx="8" fill="#fff" stroke="#93c5fd"/>
+    <text x="264" y="70" text-anchor="middle" class="bx">Vue 3 + Vite + Element Plus</text>
+    <text x="264" y="90" text-anchor="middle" class="bx-s">Pinia 状态 / vue-router 守卫</text>
+    <rect x="382" y="46" width="170" height="60" rx="8" fill="#fff" stroke="#93c5fd"/>
+    <text x="467" y="70" text-anchor="middle" class="bx">统一 AI 助手页</text>
+    <text x="467" y="90" text-anchor="middle" class="mono">/chat · SSE 流式</text>
+    <rect x="566" y="46" width="150" height="60" rx="8" fill="#fff" stroke="#93c5fd"/>
+    <text x="641" y="70" text-anchor="middle" class="bx">问答 / 简历页</text>
+    <text x="641" y="90" text-anchor="middle" class="mono">/qa · /resume</text>
+    <rect x="730" y="46" width="176" height="60" rx="8" fill="#fff" stroke="#93c5fd" stroke-dasharray="5 4"/>
+    <text x="818" y="70" text-anchor="middle" class="bx-s">练习 / 面试 / 管理员页</text>
+    <text x="818" y="90" text-anchor="middle" class="sm">仅前端页面，后端未实现</text>
+    <rect x="920" y="46" width="180" height="60" rx="8" fill="#fff" stroke="#93c5fd"/>
+    <text x="1010" y="70" text-anchor="middle" class="bx">Axios 封装 + 拦截器</text>
+    <text x="1010" y="90" text-anchor="middle" class="mono">JWT 注入 / 401 跳登录</text>
+
+    <!-- Layer 2 -->
+    <rect x="40" y="146" width="1080" height="92" rx="12" fill="#ecfeff" stroke="#a5f3fc"/>
+    <rect x="40" y="146" width="104" height="92" rx="12" fill="#cffafe"/>
+    <text x="92" y="186" text-anchor="middle" class="lb" fill="#0e7490">接口层</text>
+    <text x="92" y="206" text-anchor="middle" class="sm" fill="#0891b2">FastAPI</text>
+    <rect x="164" y="162" width="236" height="60" rx="8" fill="#fff" stroke="#67e8f9"/>
+    <text x="282" y="186" text-anchor="middle" class="bx">/api/v1 总路由 api_router</text>
+    <text x="282" y="206" text-anchor="middle" class="mono">auth · resume · qa · chat</text>
+    <rect x="416" y="162" width="150" height="60" rx="8" fill="#fff" stroke="#67e8f9"/>
+    <text x="491" y="186" text-anchor="middle" class="bx">JWT 鉴权依赖</text>
+    <text x="491" y="206" text-anchor="middle" class="mono">get_current_user</text>
+    <rect x="582" y="162" width="150" height="60" rx="8" fill="#fff" stroke="#67e8f9"/>
+    <text x="657" y="186" text-anchor="middle" class="bx">SSE 流式响应</text>
+    <text x="657" y="206" text-anchor="middle" class="mono">sse-starlette</text>
+    <rect x="748" y="162" width="164" height="60" rx="8" fill="#fff" stroke="#67e8f9"/>
+    <text x="830" y="186" text-anchor="middle" class="bx">lifespan 启动钩子</text>
+    <text x="830" y="206" text-anchor="middle" class="sm">迁移 · 模型预热 · MCP</text>
+    <rect x="928" y="162" width="172" height="60" rx="8" fill="#fff" stroke="#67e8f9"/>
+    <text x="1014" y="186" text-anchor="middle" class="bx">/mcp/kb · /mcp/web-search</text>
+    <text x="1014" y="206" text-anchor="middle" class="sm">MCP 子应用 mount</text>
+
+    <!-- Layer 3 -->
+    <rect x="40" y="262" width="1080" height="92" rx="12" fill="#f5f3ff" stroke="#ddd6fe"/>
+    <rect x="40" y="262" width="104" height="92" rx="12" fill="#ede9fe"/>
+    <text x="92" y="302" text-anchor="middle" class="lb" fill="#6d28d9">编排层</text>
+    <text x="92" y="322" text-anchor="middle" class="sm" fill="#7c3aed">前台</text>
+    <rect x="164" y="278" width="236" height="60" rx="8" fill="#fff" stroke="#c4b5fd"/>
+    <text x="282" y="302" text-anchor="middle" class="bx">统一入口路由</text>
+    <text x="282" y="322" text-anchor="middle" class="sm">规则拦截(0 Token) → LLM 分类</text>
+    <rect x="416" y="278" width="230" height="60" rx="8" fill="#fff" stroke="#c4b5fd"/>
+    <text x="531" y="302" text-anchor="middle" class="bx">Orchestrator（单例）</text>
+    <text x="531" y="322" text-anchor="middle" class="mono">single / pipeline / clarify</text>
+    <rect x="662" y="278" width="216" height="60" rx="8" fill="#fff" stroke="#c4b5fd"/>
+    <text x="770" y="302" text-anchor="middle" class="bx">Agent 图懒加载注册表</text>
+    <text x="770" y="322" text-anchor="middle" class="sm">首次访问才 build，之后复用</text>
+    <rect x="894" y="278" width="206" height="60" rx="8" fill="#fff" stroke="#c4b5fd"/>
+    <text x="997" y="302" text-anchor="middle" class="bx">三层兜底 with_retry</text>
+    <text x="997" y="322" text-anchor="middle" class="sm">重试 → 降级 → 友好兜底</text>
+
+    <!-- Layer 4 -->
+    <rect x="40" y="378" width="1080" height="120" rx="12" fill="#fff7ed" stroke="#fed7aa"/>
+    <rect x="40" y="378" width="104" height="120" rx="12" fill="#ffedd5"/>
+    <text x="92" y="430" text-anchor="middle" class="lb" fill="#c2410c">Agent 层</text>
+    <text x="92" y="450" text-anchor="middle" class="sm" fill="#ea580c">LangGraph</text>
+    <rect x="164" y="394" width="300" height="88" rx="8" fill="#fff" stroke="#fdba74"/>
+    <text x="314" y="418" text-anchor="middle" class="bx" font-weight="700">QA Agent · 10 节点</text>
+    <text x="314" y="440" text-anchor="middle" class="bx-s">意图分类 → HyDE / 多查询改写 → 混合检索</text>
+    <text x="314" y="460" text-anchor="middle" class="bx-s">→ 精排 → RAG / 联网 / 直答 → 待补充队列</text>
+    <rect x="480" y="394" width="300" height="88" rx="8" fill="#fff" stroke="#fdba74"/>
+    <text x="630" y="418" text-anchor="middle" class="bx" font-weight="700">简历诊断 Agent · 8 节点</text>
+    <text x="630" y="440" text-anchor="middle" class="bx-s">上传 → 解析 PDF → 结构化抽取</text>
+    <text x="630" y="460" text-anchor="middle" class="bx-s">→ 六维度评分 → 问题诊断 → 总评落库</text>
+    <rect x="796" y="394" width="304" height="88" rx="8" fill="#fff" stroke="#fdba74" stroke-dasharray="5 4"/>
+    <text x="948" y="418" text-anchor="middle" class="bx-s" font-weight="700">练习批改 / 模拟面试 Agent</text>
+    <text x="948" y="440" text-anchor="middle" class="sm">目录不存在，编排层中为注释占位</text>
+    <text x="948" y="460" text-anchor="middle" class="sm">（exam / interview 路由会走引导跳转）</text>
+
+    <!-- Layer 5 -->
+    <rect x="40" y="522" width="1080" height="100" rx="12" fill="#f0fdf4" stroke="#bbf7d0"/>
+    <rect x="40" y="522" width="104" height="100" rx="12" fill="#dcfce7"/>
+    <text x="92" y="566" text-anchor="middle" class="lb" fill="#15803d">能力层</text>
+    <text x="92" y="586" text-anchor="middle" class="sm" fill="#16a34a">进程内</text>
+    <rect x="164" y="538" width="188" height="68" rx="8" fill="#fff" stroke="#86efac"/>
+    <text x="258" y="562" text-anchor="middle" class="bx">LLM 工厂</text>
+    <text x="258" y="582" text-anchor="middle" class="mono">DeepSeek · 实例缓存</text>
+    <rect x="364" y="538" width="188" height="68" rx="8" fill="#fff" stroke="#86efac"/>
+    <text x="458" y="562" text-anchor="middle" class="bx">BGE-M3 嵌入</text>
+    <text x="458" y="582" text-anchor="middle" class="mono">dense 1024 + sparse</text>
+    <rect x="564" y="538" width="188" height="68" rx="8" fill="#fff" stroke="#86efac"/>
+    <text x="658" y="562" text-anchor="middle" class="bx">BGE-Reranker</text>
+    <text x="658" y="582" text-anchor="middle" class="mono">CrossEncoder 精排</text>
+    <rect x="764" y="538" width="176" height="68" rx="8" fill="#fff" stroke="#86efac"/>
+    <text x="852" y="562" text-anchor="middle" class="bx">MiniLM 分类器</text>
+    <text x="852" y="582" text-anchor="middle" class="mono">意图 4 分类</text>
+    <rect x="952" y="538" width="148" height="68" rx="8" fill="#fff" stroke="#86efac"/>
+    <text x="1026" y="562" text-anchor="middle" class="bx">MemorySaver</text>
+    <text x="1026" y="582" text-anchor="middle" class="sm">按 Agent 隔离</text>
+
+    <!-- Layer 6 -->
+    <rect x="40" y="644" width="1080" height="96" rx="12" fill="#fdf2f8" stroke="#fbcfe8"/>
+    <rect x="40" y="644" width="104" height="96" rx="12" fill="#fce7f3"/>
+    <text x="92" y="686" text-anchor="middle" class="lb" fill="#be185d">数据层</text>
+    <text x="92" y="706" text-anchor="middle" class="sm" fill="#db2777">Docker</text>
+    <rect x="164" y="660" width="226" height="64" rx="8" fill="#fff" stroke="#f9a8d4"/>
+    <text x="277" y="684" text-anchor="middle" class="bx">PostgreSQL 15 :5433</text>
+    <text x="277" y="704" text-anchor="middle" class="mono">12 张表 · users/reviews…</text>
+    <rect x="404" y="660" width="226" height="64" rx="8" fill="#fff" stroke="#f9a8d4"/>
+    <text x="517" y="684" text-anchor="middle" class="bx">Milvus 2.4 :19531</text>
+    <text x="517" y="704" text-anchor="middle" class="mono">knowledge_domain（双向量）</text>
+    <rect x="644" y="660" width="212" height="64" rx="8" fill="#fff" stroke="#f9a8d4"/>
+    <text x="750" y="684" text-anchor="middle" class="bx">MinIO + etcd</text>
+    <text x="750" y="704" text-anchor="middle" class="sm">Milvus 内部依赖，不对外</text>
+    <rect x="870" y="660" width="230" height="64" rx="8" fill="#fff" stroke="#f9a8d4"/>
+    <text x="985" y="684" text-anchor="middle" class="bx">Attu :30000 · DeepSeek API</text>
+    <text x="985" y="704" text-anchor="middle" class="sm">向量库可视化 / 外部大模型</text>
+
+    <!-- arrows between layers -->
+    <line x1="580" y1="122" x2="580" y2="144" stroke="#9ca3af" stroke-width="1.5" marker-end="url(#a1)"/>
+    <line x1="580" y1="238" x2="580" y2="260" stroke="#9ca3af" stroke-width="1.5" marker-end="url(#a1)"/>
+    <line x1="580" y1="354" x2="580" y2="376" stroke="#9ca3af" stroke-width="1.5" marker-end="url(#a1)"/>
+    <line x1="580" y1="498" x2="580" y2="520" stroke="#9ca3af" stroke-width="1.5" marker-end="url(#a1)"/>
+    <line x1="580" y1="622" x2="580" y2="642" stroke="#9ca3af" stroke-width="1.5" marker-end="url(#a1)"/>
+  </svg>
+
+  <ul class="notes">
+    <li><b>接入层</b>：Vue3 单页应用，<code>vite</code> 代理 <code>/api</code> 到后端 8000；除统一助手外，练习/面试/管理员页只做了 UI，没有对应后端路由。</li>
+    <li><b>接口层</b>：只有一个总路由前缀 <code>/api/v1</code>，挂了 <code>auth</code>、<code>resume</code>、<code>qa</code>、<code>chat</code> 四个子路由；两个 MCP Server 通过 <code>app.mount()</code> 挂在同一进程的 <code>/mcp/*</code> 下。</li>
+    <li><b>编排层</b>：<code>unified_chat</code> 做“跨 Agent 路由”，<code>Orchestrator</code> 做“Agent 内执行 + 多 Agent 串联”。两者职责不重叠：前者决定“找谁”，后者负责“怎么跑”。</li>
+    <li><b>Agent 层</b>：真实存在的是 QA（10 节点）与简历诊断（8 节点）两张 LangGraph 图；<code>orchestrator.py</code> 里 exam / interview 分支被注释掉。</li>
+    <li><b>能力层</b>：三个本地模型在 <code>lifespan</code> 中用线程池并行预热；失败只告警不阻断启动（这正是本项目在缺少模型时“能起来但问答降级”的原因）。</li>
+  </ul>
+</section>
+
+<!-- ============ 2. 请求时序 ============ -->
+<section>
+  <h2><span class="no">2</span>统一入口请求时序（SSE 流式）</h2>
+  <p class="sub">一次“提问”从浏览器到答案的全过程。注意：先规则拦截、再 LLM 路由、最后才进 Agent，三层筛子逐级降低开销。</p>
+
+  <svg viewBox="0 0 1160 700" role="img" aria-label="统一入口请求时序图">
+    <defs>
+      <marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+        <path d="M0,0 L10,5 L0,10 z" fill="#2563eb"/>
+      </marker>
+      <marker id="a2g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+        <path d="M0,0 L10,5 L0,10 z" fill="#16a34a"/>
+      </marker>
+      <style>
+        .p{font-size:12.5px;font-weight:700;fill:#111827}
+        .p-s{font-size:11px;fill:#6b7280}
+        .m{font-size:11.5px;fill:#374151}
+        .n{font-size:10.5px;fill:#9ca3af}
+      </style>
+    </defs>
+
+    <!-- participants -->
+    <g>
+      <rect x="30" y="20" width="150" height="52" rx="8" fill="#eff6ff" stroke="#93c5fd"/>
+      <text x="105" y="42" text-anchor="middle" class="p">浏览器 / Vue</text>
+      <text x="105" y="60" text-anchor="middle" class="p-s">UnifiedChatView</text>
+
+      <rect x="230" y="20" width="160" height="52" rx="8" fill="#ecfeff" stroke="#67e8f9"/>
+      <text x="310" y="42" text-anchor="middle" class="p">POST /chat/stream</text>
+      <text x="310" y="60" text-anchor="middle" class="p-s">FastAPI + SSE</text>
+
+      <rect x="440" y="20" width="150" height="52" rx="8" fill="#f5f3ff" stroke="#c4b5fd"/>
+      <text x="515" y="42" text-anchor="middle" class="p">规则前置拦截</text>
+      <text x="515" y="60" text-anchor="middle" class="p-s">_pre_filter</text>
+
+      <rect x="640" y="20" width="150" height="52" rx="8" fill="#f5f3ff" stroke="#c4b5fd"/>
+      <text x="715" y="42" text-anchor="middle" class="p">LLM 路由</text>
+      <text x="715" y="60" text-anchor="middle" class="p-s">_llm_route</text>
+
+      <rect x="840" y="20" width="140" height="52" rx="8" fill="#fff7ed" stroke="#fdba74"/>
+      <text x="910" y="42" text-anchor="middle" class="p">QA LangGraph</text>
+      <text x="910" y="60" text-anchor="middle" class="p-s">astream_events</text>
+
+      <rect x="1030" y="20" width="100" height="52" rx="8" fill="#fdf2f8" stroke="#f9a8d4"/>
+      <text x="1080" y="42" text-anchor="middle" class="p">Milvus/PG</text>
+      <text x="1080" y="60" text-anchor="middle" class="p-s">数据侧</text>
+    </g>
+
+    <!-- lifelines -->
+    <g stroke="#d1d5db" stroke-dasharray="4 5">
+      <line x1="105" y1="72" x2="105" y2="660"/>
+      <line x1="310" y1="72" x2="310" y2="660"/>
+      <line x1="515" y1="72" x2="515" y2="660"/>
+      <line x1="715" y1="72" x2="715" y2="660"/>
+      <line x1="910" y1="72" x2="910" y2="660"/>
+      <line x1="1080" y1="72" x2="1080" y2="660"/>
+    </g>
+
+    <!-- messages -->
+    <g>
+      <!-- 1 -->
+      <line x1="105" y1="108" x2="304" y2="108" stroke="#2563eb" stroke-width="1.6" marker-end="url(#a2)"/>
+      <text x="112" y="102" class="m">① 用户提问（session_id + message，带 JWT）</text>
+
+      <!-- 2 -->
+      <line x1="310" y1="146" x2="509" y2="146" stroke="#2563eb" stroke-width="1.6" marker-end="url(#a2)"/>
+      <text x="317" y="140" class="m">② 五类社交/元场景规则匹配</text>
+      <line x1="515" y1="174" x2="316" y2="174" stroke="#16a34a" stroke-width="1.4" stroke-dasharray="5 3" marker-end="url(#a2g)"/>
+      <text x="322" y="168" class="n">命中 → 直接推 token + done（0 Token）</text>
+
+      <!-- 3 -->
+      <line x1="310" y1="212" x2="709" y2="212" stroke="#2563eb" stroke-width="1.6" marker-end="url(#a2)"/>
+      <text x="317" y="206" class="m">③ 未命中 → DeepSeek 判定 qa/exam/resume/interview/multi_agent/clarify</text>
+
+      <!-- 4 -->
+      <line x1="715" y1="250" x2="316" y2="250" stroke="#7c3aed" stroke-width="1.6" marker-end="url(#a2)"/>
+      <text x="330" y="244" class="m">④ 返回 {label, reason} → 组装 routing_decision 事件</text>
+
+      <!-- 5 -->
+      <line x1="310" y1="288" x2="111" y2="288" stroke="#16a34a" stroke-width="1.6" marker-end="url(#a2g)"/>
+      <text x="118" y="282" class="m">⑤ 推 routing_decision（前端显示“已转接到 XX”）</text>
+
+      <!-- 6 branch -->
+      <rect x="240" y="306" width="990" height="86" rx="8" fill="#fafafa" stroke="#e5e7eb"/>
+      <text x="256" y="326" class="m" font-weight="700">⑥ 按 label 分流</text>
+      <text x="256" y="346" class="n">qa → 执行 QA 图（下接 ⑦）</text>
+      <text x="420" y="346" class="n">exam / resume / interview → guidance 引导卡片（跳对应页面）</text>
+      <text x="256" y="366" class="n">multi_agent → pipeline_plan 计划卡（简历 → 面试两步）</text>
+      <text x="560" y="366" class="n">clarify → 追问提示</text>
+
+      <!-- 7 -->
+      <line x1="310" y1="424" x2="904" y2="424" stroke="#2563eb" stroke-width="1.6" marker-end="url(#a2)"/>
+      <text x="317" y="418" class="m">⑦ graph.astream_events(initial_state, thread_id)</text>
+
+      <!-- 8 -->
+      <line x1="910" y1="462" x2="1074" y2="462" stroke="#2563eb" stroke-width="1.6" marker-end="url(#a2)"/>
+      <text x="917" y="456" class="m">⑧ 混合检索 / 读会话摘要</text>
+      <line x1="1080" y1="490" x2="916" y2="490" stroke="#16a34a" stroke-width="1.4" stroke-dasharray="5 3" marker-end="url(#a2g)"/>
+      <text x="926" y="484" class="n">候选 chunk + 精排分</text>
+
+      <!-- 9 -->
+      <line x1="910" y1="528" x2="316" y2="528" stroke="#2563eb" stroke-width="1.6" marker-end="url(#a2)"/>
+      <text x="330" y="522" class="m">⑨ progress（检索中…）→ token（逐字）→ meta（来源/置信度）</text>
+
+      <!-- 10 -->
+      <line x1="310" y1="566" x2="111" y2="566" stroke="#16a34a" stroke-width="1.6" marker-end="url(#a2g)"/>
+      <text x="118" y="560" class="m">⑩ 前端渲染气泡 + 路由卡片 + 引用来源</text>
+
+      <!-- 11 -->
+      <line x1="310" y1="604" x2="111" y2="604" stroke="#9ca3af" stroke-width="1.4" marker-end="url(#a2)"/>
+      <text x="118" y="598" class="n">末事件 done → 关闭连接</text>
+    </g>
+
+    <text x="30" y="664" class="n">SSE 事件类型：routing_decision / progress / token / guidance / pipeline_plan / meta / done / error</text>
+  </svg>
+
+  <ul class="notes">
+    <li>路由用的是 <b>LLM 判断</b>而不是本地分类模型（<code>_llm_route</code> 里写明：跨 Agent 路由调用频率低，LLM 开销可接受）；本地 MiniLM 分类器只服务于 QA 内部的 4 分类。</li>
+    <li>非 QA 意图<b>不直接执行</b>，只回引导卡片——因为练习、简历、面试都需要先上传文件/选岗位，前端对应页面才有入口。</li>
+    <li>失败兜底：路由异常降级为 <code>qa</code>；QA 流异常推 <code>error</code> 事件，不会把异常抛给前端。</li>
+  </ul>
+</section>
+
+<!-- ============ 3. QA 数据流 ============ -->
+<section>
+  <h2><span class="no">3</span>QA Agent 数据流（LangGraph 状态机）</h2>
+  <p class="sub">10 个节点、3 组条件边。同一张 State 在节点间流转，每条边都由 State 里的字段决定去向。</p>
+
+  <svg viewBox="0 0 1160 720" role="img" aria-label="QA Agent 数据流图">
+    <defs>
+      <marker id="a3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+        <path d="M0,0 L10,5 L0,10 z" fill="#6b7280"/>
+      </marker>
+      <style>
+        .n3{font-size:12.5px;font-weight:700;fill:#111827}
+        .n3s{font-size:11px;fill:#6b7280}
+        .e3{font-size:11px;fill:#b45309;font-weight:600}
+        .k3{font-size:11px;fill:#4b5563}
+      </style>
+    </defs>
+
+    <!-- START -->
+    <circle cx="60" cy="330" r="16" fill="#111827"/>
+    <text x="60" y="365" text-anchor="middle" class="k3">START</text>
+
+    <!-- classify -->
+    <rect x="110" y="300" width="160" height="60" rx="9" fill="#fff7ed" stroke="#fb923c"/>
+    <text x="190" y="326" text-anchor="middle" class="n3">classify_query</text>
+    <text x="190" y="344" text-anchor="middle" class="n3s">4 分类 + 是否联网</text>
+    <line x1="76" y1="330" x2="104" y2="330" stroke="#6b7280" stroke-width="1.6" marker-end="url(#a3)"/>
+
+    <!-- branch 1 nodes -->
+    <rect x="330" y="96" width="170" height="56" rx="9" fill="#f0fdf4" stroke="#86efac"/>
+    <text x="415" y="120" text-anchor="middle" class="n3">generate_general</text>
+    <text x="415" y="138" text-anchor="middle" class="n3s">通用问题直接答</text>
+
+    <rect x="330" y="180" width="170" height="56" rx="9" fill="#f0fdf4" stroke="#86efac"/>
+    <text x="415" y="204" text-anchor="middle" class="n3">web_search</text>
+    <text x="415" y="222" text-anchor="middle" class="n3s">调 MCP 联网工具</text>
+
+    <rect x="330" y="300" width="170" height="60" rx="9" fill="#eff6ff" stroke="#93c5fd"/>
+    <text x="415" y="326" text-anchor="middle" class="n3">retrieve</text>
+    <text x="415" y="344" text-anchor="middle" class="n3s">混合检索 + 精排</text>
+
+    <rect x="330" y="470" width="170" height="56" rx="9" fill="#f5f3ff" stroke="#c4b5fd"/>
+    <text x="415" y="494" text-anchor="middle" class="n3">hyde_generate</text>
+    <text x="415" y="512" text-anchor="middle" class="n3s">先编答案再检索</text>
+
+    <rect x="330" y="560" width="170" height="56" rx="9" fill="#f5f3ff" stroke="#c4b5fd"/>
+    <text x="415" y="584" text-anchor="middle" class="n3">multi_query_rewrite</text>
+    <text x="415" y="602" text-anchor="middle" class="n3s">拆解为 3 个子问题</text>
+
+    <!-- edges classify -> -->
+    <path d="M270 322 C300 322, 300 124, 324 124" fill="none" stroke="#6b7280" stroke-width="1.5" marker-end="url(#a3)"/>
+    <rect x="282" y="138" width="62" height="15" rx="3" fill="#ffffff" opacity="0.95"/>
+    <text x="286" y="150" class="e3">GENERAL</text>
+    <path d="M270 322 C300 322, 300 208, 324 208" fill="none" stroke="#6b7280" stroke-width="1.5" marker-end="url(#a3)"/>
+    <rect x="278" y="220" width="86" height="15" rx="3" fill="#ffffff" opacity="0.95"/>
+    <text x="282" y="232" class="e3">GENERAL_WEB</text>
+    <line x1="270" y1="330" x2="324" y2="330" stroke="#6b7280" stroke-width="1.6" marker-end="url(#a3)"/>
+    <rect x="274" y="310" width="54" height="15" rx="3" fill="#ffffff" opacity="0.95"/>
+    <text x="278" y="322" class="e3">PRECISE</text>
+    <path d="M270 338 C300 338, 300 498, 324 498" fill="none" stroke="#6b7280" stroke-width="1.5" marker-end="url(#a3)"/>
+    <rect x="280" y="458" width="44" height="15" rx="3" fill="#ffffff" opacity="0.95"/>
+    <text x="284" y="470" class="e3">VAGUE</text>
+    <path d="M270 338 C300 338, 300 588, 324 588" fill="none" stroke="#6b7280" stroke-width="1.5" marker-end="url(#a3)"/>
+    <rect x="280" y="544" width="44" height="15" rx="3" fill="#ffffff" opacity="0.95"/>
+    <text x="284" y="556" class="e3">BROAD</text>
+
+    <!-- hyde/multi -> retrieve -->
+    <path d="M415 470 L415 366" fill="none" stroke="#6b7280" stroke-width="1.5" marker-end="url(#a3)"/>
+    <path d="M415 560 L415 366" fill="none" stroke="#6b7280" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#a3)"/>
+
+    <!-- retrieve -> confidence nodes -->
+    <rect x="560" y="300" width="160" height="60" rx="9" fill="#fef2f2" stroke="#fca5a5"/>
+    <text x="640" y="326" text-anchor="middle" class="n3">置信度判定</text>
+    <text x="640" y="344" text-anchor="middle" class="n3s">top1 ≥ 0.75 ?</text>
+    <line x1="500" y1="330" x2="554" y2="330" stroke="#6b7280" stroke-width="1.6" marker-end="url(#a3)"/>
+
+    <rect x="780" y="236" width="160" height="56" rx="9" fill="#eff6ff" stroke="#93c5fd"/>
+    <text x="860" y="260" text-anchor="middle" class="n3">generate_rag</text>
+    <text x="860" y="278" text-anchor="middle" class="n3s">带引用作答</text>
+
+    <rect x="780" y="330" width="160" height="56" rx="9" fill="#f0fdf4" stroke="#86efac"/>
+    <text x="860" y="354" text-anchor="middle" class="n3">web_search</text>
+    <text x="860" y="372" text-anchor="middle" class="n3s">低置信度先补网</text>
+
+    <rect x="780" y="424" width="160" height="56" rx="9" fill="#fff7ed" stroke="#fb923c"/>
+    <text x="860" y="448" text-anchor="middle" class="n3">generate_direct</text>
+    <text x="860" y="466" text-anchor="middle" class="n3s">LLM 兜底直答</text>
+
+    <path d="M720 318 C748 318, 748 264, 774 264" fill="none" stroke="#6b7280" stroke-width="1.5" marker-end="url(#a3)"/>
+    <rect x="722" y="238" width="34" height="15" rx="3" fill="#ffffff" opacity="0.95"/>
+    <text x="726" y="250" class="e3">high</text>
+    <line x1="720" y1="330" x2="774" y2="352" stroke="#6b7280" stroke-width="1.5" marker-end="url(#a3)"/>
+    <rect x="722" y="320" width="56" height="15" rx="3" fill="#ffffff" opacity="0.95"/>
+    <text x="726" y="332" class="e3">low_web</text>
+    <path d="M720 342 C748 342, 748 448, 774 448" fill="none" stroke="#6b7280" stroke-width="1.5" marker-end="url(#a3)"/>
+    <rect x="718" y="408" width="62" height="15" rx="3" fill="#ffffff" opacity="0.95"/>
+    <text x="722" y="420" class="e3">low_direct</text>
+
+    <!-- web_search(低) -> generate_direct -->
+    <line x1="860" y1="386" x2="860" y2="420" stroke="#6b7280" stroke-width="1.5" marker-end="url(#a3)"/>
+
+    <!-- enqueue -->
+    <rect x="780" y="530" width="160" height="56" rx="9" fill="#fffbeb" stroke="#fcd34d"/>
+    <text x="860" y="554" text-anchor="middle" class="n3">enqueue_pending</text>
+    <text x="860" y="572" text-anchor="middle" class="n3s">低质问题进待补充队列</text>
+    <path d="M860 480 L860 526" fill="none" stroke="#6b7280" stroke-width="1.5" marker-end="url(#a3)"/>
+
+    <!-- save memory -->
+    <rect x="990" y="380" width="150" height="56" rx="9" fill="#eef2ff" stroke="#a5b4fc"/>
+    <text x="1065" y="404" text-anchor="middle" class="n3">save_memory</text>
+    <text x="1065" y="422" text-anchor="middle" class="n3s">写 qa_sessions</text>
+
+    <path d="M940 264 C966 264, 966 396, 986 396" fill="none" stroke="#6b7280" stroke-width="1.5" marker-end="url(#a3)"/>
+    <path d="M940 358 C966 358, 966 396, 986 396" fill="none" stroke="#6b7280" stroke-width="1.5" marker-end="url(#a3)"/>
+    <path d="M940 558 C972 558, 972 420, 986 420" fill="none" stroke="#6b7280" stroke-width="1.5" marker-end="url(#a3)"/>
+
+    <circle cx="1065" cy="480" r="15" fill="#111827"/>
+    <text x="1065" y="512" text-anchor="middle" class="k3">END</text>
+    <line x1="1065" y1="436" x2="1065" y2="462" stroke="#6b7280" stroke-width="1.5" marker-end="url(#a3)"/>
+
+    <!-- state notes -->
+    <rect x="60" y="640" width="1080" height="60" rx="8" fill="#f9fafb" stroke="#e5e7eb"/>
+    <text x="76" y="662" class="k3">State 关键字段：query_type（分流依据） · hyde_document / rewritten_queries（预处理产物） · ranked_chunks / confidence（检索产物）</text>
+    <text x="76" y="682" class="k3">answer_mode（rag / llm_direct） · sources（引用来源） · existing_summary（历史摘要） · fallback_used（降级标记）</text>
+  </svg>
+
+  <ul class="notes">
+    <li><b>四个入口分四种检索策略</b>：PRECISE 直接检索；VAGUE 用 HyDE 生成的“假答案”去检索；BROAD 拆 3 个子问题并行检索后按内容去重合并；GENERAL 不进向量库。</li>
+    <li><b>置信度 0.75</b> 是硬阈值，来自精排 top1 分数；低于阈值可以选择先联网（<code>enable_web_search</code>）再兜底直答。</li>
+    <li>兜底直答之后还要进 <code>enqueue_pending</code>：把答不好的问题写进 <code>knowledge_pending_queue</code>，形成“知识库缺口清单”，这是很有产品感的闭环。</li>
+    <li><code>MemorySaver</code> 按 Agent 隔离（<code>get_memory_saver("qa")</code>），thread_id = <code>student_{id}_session_{id}</code>，同一学习者不同会话互不串台。</li>
+  </ul>
+</section>
+
+<!-- ============ 4. 简历诊断 ============ -->
+<section>
+  <h2><span class="no">4</span>简历诊断 Agent 数据流（8 节点线性流水线）</h2>
+  <p class="sub">从 PDF 到结构化报告：每个节点只做一件事，产物写进 State 的对应字段。</p>
+
+  <svg viewBox="0 0 1160 470" role="img" aria-label="简历诊断数据流图">
+    <defs>
+      <marker id="a4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+        <path d="M0,0 L10,5 L0,10 z" fill="#ea580c"/>
+      </marker>
+      <style>
+        .n4{font-size:12px;font-weight:700;fill:#111827}
+        .n4s{font-size:10.5px;fill:#6b7280}
+        .o4{font-size:10.5px;fill:#b45309}
+      </style>
+    </defs>
+
+    <!-- row 1 -->
+    <rect x="30" y="70" width="150" height="62" rx="9" fill="#fff7ed" stroke="#fdba74"/>
+    <text x="105" y="96" text-anchor="middle" class="n4">upload_to_minio</text>
+    <text x="105" y="114" text-anchor="middle" class="n4s">上传 PDF 到对象存储</text>
+
+    <rect x="200" y="70" width="150" height="62" rx="9" fill="#fff7ed" stroke="#fdba74"/>
+    <text x="275" y="96" text-anchor="middle" class="n4">download_pdf</text>
+    <text x="275" y="114" text-anchor="middle" class="n4s">取回本地临时文件</text>
+
+    <rect x="370" y="70" width="150" height="62" rx="9" fill="#fff7ed" stroke="#fdba74"/>
+    <text x="445" y="96" text-anchor="middle" class="n4">extract_text</text>
+    <text x="445" y="114" text-anchor="middle" class="n4s">PyMuPDF 抽全文</text>
+
+    <rect x="540" y="70" width="160" height="62" rx="9" fill="#fff7ed" stroke="#fdba74"/>
+    <text x="620" y="96" text-anchor="middle" class="n4">extract_structured</text>
+    <text x="620" y="114" text-anchor="middle" class="n4s">LLM 结构化抽取</text>
+
+    <rect x="720" y="70" width="170" height="62" rx="9" fill="#fff7ed" stroke="#fdba74"/>
+    <text x="805" y="96" text-anchor="middle" class="n4">run_six_dimensions</text>
+    <text x="805" y="114" text-anchor="middle" class="n4s">六维度评分 + 加权</text>
+
+    <rect x="910" y="70" width="150" height="62" rx="9" fill="#fff7ed" stroke="#fdba74"/>
+    <text x="985" y="96" text-anchor="middle" class="n4">diagnose_issues</text>
+    <text x="985" y="114" text-anchor="middle" class="n4s">逐条问题定位</text>
+
+    <!-- arrows row1 -->
+    <line x1="180" y1="101" x2="196" y2="101" stroke="#ea580c" stroke-width="1.6" marker-end="url(#a4)"/>
+    <line x1="350" y1="101" x2="366" y2="101" stroke="#ea580c" stroke-width="1.6" marker-end="url(#a4)"/>
+    <line x1="520" y1="101" x2="536" y2="101" stroke="#ea580c" stroke-width="1.6" marker-end="url(#a4)"/>
+    <line x1="700" y1="101" x2="716" y2="101" stroke="#ea580c" stroke-width="1.6" marker-end="url(#a4)"/>
+    <line x1="890" y1="101" x2="906" y2="101" stroke="#ea580c" stroke-width="1.6" marker-end="url(#a4)"/>
+
+    <!-- row 2 -->
+    <rect x="910" y="250" width="150" height="62" rx="9" fill="#fff7ed" stroke="#fdba74"/>
+    <text x="985" y="276" text-anchor="middle" class="n4">generate_summary</text>
+    <text x="985" y="294" text-anchor="middle" class="n4s">亮点 / 改进 / 匹配度</text>
+
+    <rect x="720" y="250" width="170" height="62" rx="9" fill="#f0fdf4" stroke="#86efac"/>
+    <text x="805" y="276" text-anchor="middle" class="n4">save_results</text>
+    <text x="805" y="294" text-anchor="middle" class="n4s">写 resume_reviews 表</text>
+
+    <!-- flow down -->
+    <path d="M1040 132 L1040 246" fill="none" stroke="#ea580c" stroke-width="1.6" marker-end="url(#a4)"/>
+    <line x1="910" y1="281" x2="894" y2="281" stroke="#ea580c" stroke-width="1.6" marker-end="url(#a4)"/>
+
+    <!-- outputs -->
+    <g class="o4" text-anchor="middle">
+      <text x="275" y="158">→ pdf_local_path</text>
+      <text x="445" y="158">→ raw_text / 页数</text>
+      <text x="620" y="158">→ structured 结构化</text>
+      <text x="805" y="158">→ 维度分数 + 加权分</text>
+      <text x="985" y="158">→ issues 按优先级</text>
+      <text x="880" y="340">→ summary · review_id · status=completed</text>
+    </g>
+
+    <!-- dimension table -->
+    <rect x="30" y="240" width="650" height="196" rx="10" fill="#fff" stroke="#e5e7eb"/>
+    <text x="50" y="266" class="n4">六维度评分（SIX_DIMENSIONS，权重在代码层固定）</text>
+    <g class="n4s">
+      <text x="50" y="296">① 结构与排版</text>
+      <text x="50" y="322">② 项目经历质量</text>
+      <text x="50" y="348">③ 技能匹配度</text>
+      <text x="230" y="296">④ 量化成果</text>
+      <text x="230" y="322">⑤ 教育背景</text>
+      <text x="230" y="348">⑥ 表达与错漏</text>
+    </g>
+    <line x1="50" y1="362" x2="660" y2="362" stroke="#e5e7eb"/>
+    <g class="n4s">
+      <text x="50" y="386">每维度输出：score（0-100）+ weight + issues[] + suggestions[]</text>
+      <text x="50" y="410">加权汇总给出 weighted_score；低于 60 分时，编排层的求职 Pipeline 会终止，不进入面试</text>
+      <text x="50" y="430">diagnose_issues 额外输出 location 字段（如“项目经历-电商系统-第2句”），实现“带原文定位的修改建议”</text>
+    </g>
+  </svg>
+
+  <ul class="notes">
+    <li>这条链是<b>纯线性</b>的（没有条件边），因为简历诊断的任务分解本身就是顺序依赖：没抽到结构就评不了维度。</li>
+    <li>这张图编译时<b>没挂 checkpointer</b>（<code>builder.compile()</code>），所以简历诊断不做多轮记忆——每次上传都是独立任务，与 QA 不同。</li>
+    <li>状态写回数据库在最后一个节点，中途失败会由 API 层的 <code>_mark_review_failed</code> 把状态改成 <code>failed</code>，前端轮询能拿到失败结果。</li>
+  </ul>
+</section>
+
+<!-- ============ 5. 知识库构建 ============ -->
+<section>
+  <h2><span class="no">5</span>知识库构建数据流（离线，与线上问答分离）</h2>
+  <p class="sub">线上问答之所以能“一次检索双路召回”，是因为离线阶段把 dense + sparse 两套向量一起写进了 Milvus。</p>
+
+  <svg viewBox="0 0 1160 400" role="img" aria-label="知识库构建数据流图">
+    <defs>
+      <marker id="a5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+        <path d="M0,0 L10,5 L0,10 z" fill="#16a34a"/>
+      </marker>
+      <style>
+        .n5{font-size:12px;font-weight:700;fill:#111827}
+        .n5s{font-size:10.5px;fill:#6b7280}
+      </style>
+    </defs>
+
+    <rect x="24" y="70" width="150" height="70" rx="9" fill="#f9fafb" stroke="#d1d5db"/>
+    <text x="99" y="96" text-anchor="middle" class="n5">files/ 原始文档</text>
+    <text x="99" y="114" text-anchor="middle" class="n5s">.md / .pdf</text>
+
+    <rect x="200" y="70" width="160" height="70" rx="9" fill="#f0fdf4" stroke="#86efac"/>
+    <text x="280" y="96" text-anchor="middle" class="n5">Step1 读取</text>
+    <text x="280" y="114" text-anchor="middle" class="n5s">TextLoader / PyPDFLoader</text>
+
+    <rect x="386" y="70" width="170" height="70" rx="9" fill="#f0fdf4" stroke="#86efac"/>
+    <text x="471" y="96" text-anchor="middle" class="n5">Step2 智能分块</text>
+    <text x="471" y="114" text-anchor="middle" class="n5s">按 Markdown 标题 + 递归切分</text>
+
+    <rect x="582" y="70" width="180" height="70" rx="9" fill="#fffbeb" stroke="#fcd34d"/>
+    <text x="672" y="96" text-anchor="middle" class="n5">Step2.5 上下文增强</text>
+    <text x="672" y="114" text-anchor="middle" class="n5s">LLM 为每个 chunk 补语境</text>
+
+    <rect x="788" y="70" width="170" height="70" rx="9" fill="#f0fdf4" stroke="#86efac"/>
+    <text x="873" y="96" text-anchor="middle" class="n5">Step3 双向量嵌入</text>
+    <text x="873" y="114" text-anchor="middle" class="n5s">BGE-M3 → dense + sparse</text>
+
+    <rect x="984" y="70" width="152" height="70" rx="9" fill="#fdf2f8" stroke="#f9a8d4"/>
+    <text x="1060" y="96" text-anchor="middle" class="n5">Step4 写入 Milvus</text>
+    <text x="1060" y="114" text-anchor="middle" class="n5s">upsert 幂等</text>
+
+    <line x1="174" y1="105" x2="196" y2="105" stroke="#16a34a" stroke-width="1.6" marker-end="url(#a5)"/>
+    <line x1="360" y1="105" x2="382" y2="105" stroke="#16a34a" stroke-width="1.6" marker-end="url(#a5)"/>
+    <line x1="556" y1="105" x2="578" y2="105" stroke="#16a34a" stroke-width="1.6" marker-end="url(#a5)"/>
+    <line x1="762" y1="105" x2="784" y2="105" stroke="#16a34a" stroke-width="1.6" marker-end="url(#a5)"/>
+    <line x1="958" y1="105" x2="980" y2="105" stroke="#16a34a" stroke-width="1.6" marker-end="url(#a5)"/>
+
+    <!-- schema -->
+    <rect x="24" y="186" width="540" height="182" rx="10" fill="#fff" stroke="#e5e7eb"/>
+    <text x="44" y="212" class="n5">Milvus collection：knowledge_domain（单集合 + tenant_id 过滤即多租户）</text>
+    <g class="n5s">
+      <text x="44" y="240">id（VARCHAR 主键，MD5(文档ID + 序号 + 内容前50字)）</text>
+      <text x="44" y="264">embedding（FLOAT_VECTOR 1024，BGE-M3 dense）</text>
+      <text x="44" y="288">sparse_embedding（SPARSE_FLOAT_VECTOR，lexical weights）</text>
+      <text x="44" y="312">content / source_name / chunk_type / course_id / tenant_id / version</text>
+      <text x="44" y="340">索引：HNSW(COSINE, M16 efC256) + SPARSE_INVERTED(IP) + 标量 INVERTED</text>
+    </g>
+
+    <rect x="592" y="186" width="544" height="182" rx="10" fill="#fff" stroke="#e5e7eb"/>
+    <text x="612" y="212" class="n5">线上检索（对应 QA 图的 retrieve 节点）</text>
+    <g class="n5s">
+      <text x="612" y="240">① 用户问题 → BGE-M3 encode_query → (dense, sparse)</text>
+      <text x="612" y="264">② 构造两个 AnnSearchRequest（同一 filter：tenant_id + 可选 course_id）</text>
+      <text x="612" y="288">③ Milvus 服务端 hybrid_search，WeightedRanker(0.7, 0.3) 融合</text>
+      <text x="612" y="312">④ 取回 topK 候选 → BGE-Reranker CrossEncoder 精排 → top1 分即置信度</text>
+      <text x="612" y="340">⑤ 置信度 ≥ 0.75 → generate_rag；否则 web_search 或直答兜底</text>
+    </g>
+  </svg>
+
+  <ul class="notes">
+    <li>“Contextual RAG” 是这套知识库的关键差异点：每个 chunk 入库前先用 LLM 生成一句上下文描述拼在正文前，解决“切完块后丢了上下文”的老问题。</li>
+    <li>chunk ID 用内容哈希，因此重建知识库可以<b>幂等 upsert</b>，重复导不会产生脏数据。</li>
+    <li>多租户不是多集合，而是<b>单集合 + tenant_id 标量过滤</b>，代价是过滤字段必须建 INVERTED 索引。</li>
+  </ul>
+</section>
+
+<!-- ============ 6. 数据模型 ============ -->
+<section>
+  <h2><span class="no">6</span>数据模型与外部依赖</h2>
+  <p class="sub">PostgreSQL 承载业务状态（12 张表），Milvus 承载语义资产，两者靠 <code>tenant_id</code> 对齐。</p>
+
+  <svg viewBox="0 0 1160 470" role="img" aria-label="数据模型图">
+    <style>
+      .t6{font-size:12px;font-weight:700;fill:#111827}
+      .f6{font-size:10.5px;fill:#4b5563}
+      .h6{font-size:11px;fill:#6b7280}
+    </style>
+
+    <!-- users -->
+    <rect x="24" y="30" width="250" height="130" rx="9" fill="#fff" stroke="#f9a8d4"/>
+    <text x="40" y="54" class="t6">users</text>
+    <g class="f6">
+      <text x="40" y="76">id · tenant_id · username</text>
+      <text x="40" y="96">email · password_hash · role</text>
+      <text x="40" y="116">class_id · is_active</text>
+      <text x="40" y="136">唯一键 (tenant_id, email)</text>
+    </g>
+
+    <!-- qa -->
+    <rect x="300" y="30" width="250" height="130" rx="9" fill="#fff" stroke="#a5b4fc"/>
+    <text x="316" y="54" class="t6">qa_sessions</text>
+    <g class="f6">
+      <text x="316" y="76">thread_id（对齐 LangGraph）</text>
+      <text x="316" y="96">student_id · tenant_id</text>
+      <text x="316" y="116">历史消息 / 摘要</text>
+      <text x="316" y="136">save_memory 节点写入</text>
+    </g>
+
+    <!-- pending -->
+    <rect x="576" y="30" width="250" height="130" rx="9" fill="#fff" stroke="#fcd34d"/>
+    <text x="592" y="54" class="t6">knowledge_pending_queue</text>
+    <g class="f6">
+      <text x="592" y="76">低置信度问题入队</text>
+      <text x="592" y="96">status（待补充/已补充）</text>
+      <text x="592" y="116">管理端 KnowledgePendingView</text>
+      <text x="592" y="136">知识库运营闭环</text>
+    </g>
+
+    <!-- resume -->
+    <rect x="852" y="30" width="284" height="130" rx="9" fill="#fff" stroke="#fdba74"/>
+    <text x="868" y="54" class="t6">resume_reviews</text>
+    <g class="f6">
+      <text x="868" y="76">review_id · student_id · status</text>
+      <text x="868" y="96">六维度分数 / 加权总分</text>
+      <text x="868" y="116">issues（JSONB）· summary</text>
+      <text x="868" y="136">索引 (student_id, created_at DESC)</text>
+    </g>
+
+    <!-- exam cluster -->
+    <rect x="24" y="196" width="380" height="150" rx="9" fill="#fff" stroke="#d1d5db" stroke-dasharray="5 4"/>
+    <text x="40" y="220" class="t6">练习批改域（表已建，Agent 未实现）</text>
+    <g class="f6">
+      <text x="40" y="244">exams → questions → scoring_points</text>
+      <text x="40" y="266">exam_submissions（含 weak_points JSONB）</text>
+      <text x="40" y="288">exam_reviews（三轨批改结果 + knowledge_tag）</text>
+      <text x="40" y="312">启动迁移会为老库补 weak_points 等字段（幂等 DDL）</text>
+    </g>
+
+    <!-- interview cluster -->
+    <rect x="428" y="196" width="360" height="150" rx="9" fill="#fff" stroke="#d1d5db" stroke-dasharray="5 4"/>
+    <text x="444" y="220" class="t6">模拟面试域（表已建，Agent 未实现）</text>
+    <g class="f6">
+      <text x="444" y="244">interview_questions（题库 + 难度）</text>
+      <text x="444" y="266">interview_sessions（会话 + 报告）</text>
+      <text x="444" y="288">前端 InterviewSetupView / ChatView 已就绪</text>
+      <text x="444" y="312">缺 backend/agents/interview 包</text>
+    </g>
+
+    <!-- milvus -->
+    <rect x="812" y="196" width="324" height="150" rx="9" fill="#fdf2f8" stroke="#f9a8d4"/>
+    <text x="828" y="220" class="t6">Milvus · knowledge_domain</text>
+    <g class="f6">
+      <text x="828" y="244">dense(1024) + sparse 双向量</text>
+      <text x="828" y="266">tenant_id / course_id 过滤</text>
+      <text x="828" y="288">Attu http://localhost:30000 可视化</text>
+      <text x="828" y="312">离线建库脚本写入，线上只读</text>
+    </g>
+
+    <!-- bottom notes -->
+    <rect x="24" y="374" width="1112" height="72" rx="9" fill="#f9fafb" stroke="#e5e7eb"/>
+    <text x="44" y="400" class="h6">一致性约定：所有业务表都有 tenant_id（默认 tenant_default），JWT 里带的 tenant_id 透传到 Agent State，再拼进 Milvus/DB 的过滤条件 —— 这是单套代码做多租户的关键。</text>
+    <text x="44" y="424" class="h6">对象存储：简历 PDF 走 MinIO（upload_to_minio 节点），本地模式可退回临时文件；docker-compose 里 MinIO 只做 Milvus 的后端，不对外暴露端口。</text>
+  </svg>
+</section>
+
+<!-- ============ 7. 运行记录 ============ -->
+<section>
+  <h2><span class="no">7</span>本次实跑的启动记录</h2>
+  <p class="sub">从“拉不起来”到“前后端 + 数据库 + 向量库全部在线”做了哪些事，以及环境里踩到的坑。</p>
+
+  <div class="grid2">
+    <div>
+      <h3 style="font-size:15px;margin:18px 0 8px">启动步骤（按顺序）</h3>
+      <table>
+        <tr><th style="width:42%">步骤</th><th>命令 / 说明</th></tr>
+        <tr><td>1. 基础设施</td><td>启动 Docker Desktop → <code>docker compose --env-file .env.local up -d</code><br>（本机已有容器，直接 <code>docker start</code> 复用数据卷）</td></tr>
+        <tr><td>2. 向量库建表</td><td><code>python scripts/init_milvus.py</code></td></tr>
+        <tr><td>3. 导入知识</td><td><code>python scripts/build_knowledge_base.py</code></td></tr>
+        <tr><td>4. 后端</td><td><code>uvicorn backend.main:app --host 127.0.0.1 --port 8000</code></td></tr>
+        <tr><td>5. 前端</td><td><code>cd frontend &amp;&amp; npm run dev</code> → http://127.0.0.1:3000</td></tr>
+      </table>
+    </div>
+    <div>
+      <h3 style="font-size:15px;margin:18px 0 8px">端口占用情况</h3>
+      <div class="kv">
+        <div><span>3000</span>前端 Vite Dev Server</div>
+        <div><span>8000</span>FastAPI（/docs、/health、/api/v1、/mcp/*）</div>
+        <div><span>5433</span>PostgreSQL（避开本机 5432）</div>
+        <div><span>19531</span>Milvus（避开本机 19530）</div>
+        <div><span>30000</span>Attu 向量库控制台</div>
+      </div>
+    </div>
+  </div>
+
+  <h3 style="font-size:15px;margin:22px 0 8px">踩到的坑与处理</h3>
+  <table>
+    <tr><th style="width:26%">现象</th><th style="width:34%">原因</th><th>处理</th></tr>
+    <tr>
+      <td class="bad">Docker 起不来，backend crashed</td>
+      <td>Docker Desktop 由受限会话拉起，写 <code>~/.docker/daemon.json</code> 被拒（Access is denied）</td>
+      <td>手动双击 Docker Desktop 启动，引擎就绪后再跑容器</td>
+    </tr>
+    <tr>
+      <td class="bad">启动报 <code>Incorrect path_or_model_id</code></td>
+      <td><code>.env.local</code> 里 BGE-M3 路径还是原作者机器的 <code>D:/公司资料/…</code></td>
+      <td>改用本机已有模型：<code>BGE_M3_MODEL_PATH</code> / <code>RERANKER_MODEL_PATH</code> 指向 integrated_qa_system 下的 bge-m3、bge-reranker-large</td>
+    </tr>
+    <tr>
+      <td class="warn">Reranker 尝试联网下载 → 代理 502</td>
+      <td>路径不存在时回落到 HuggingFace 模型名，本机无法出网访问 HF</td>
+      <td>同上，指定本地目录即可，同时 <code>HF_HUB_OFFLINE=1</code> 避免无意义重试</td>
+    </tr>
+    <tr>
+      <td class="warn">数据库迁移全部告警 WinError 1225</td>
+      <td>启动时 5433 端口还没有 Postgres 在监听</td>
+      <td>容器起来后重启后端，迁移自动补齐字段（幂等 DDL 设计，失败不拦启动）</td>
+    </tr>
+    <tr>
+      <td class="warn">users 表 0 行，登录 401</td>
+      <td>库里只有表结构，没有种子账号</td>
+      <td>插入演示账号 <code>student01 / 123456</code>（bcrypt 哈希入库），role=student</td>
+    </tr>
+    <tr>
+      <td class="bad">问答返回 error，建库日志 401</td>
+      <td><code>.env.local</code> 里的 <code>DEEPSEEK_API_KEY</code> 需填写有效值（当前为占位符，调用会返回鉴权失败）</td>
+      <td>换成有效 Key 后重启后端即可；其余链路（登录鉴权、混合检索+精排、SSE 规则回复）均已实测通过</td>
+    </tr>
+    <tr>
+      <td class="bad">登录点了没反应 / 一直提示“用户名或密码错误”</td>
+      <td>前端两处写死了一个不可达的局域网 IP：<code>frontend/.env.local</code> 的 <code>VITE_API_BASE_URL</code>，以及 <code>vite.config.ts</code> 的 proxy target。浏览器把登录请求发到不存在的机器，后端日志里看不到任何 <code>POST /auth/login</code></td>
+      <td><code>VITE_API_BASE_URL=</code> 留空走同源 + vite proxy；vite 改 <code>host:'0.0.0.0'</code>、target 默认 <code>127.0.0.1:8000</code>；后端绑 <code>0.0.0.0</code>，本机与局域网地址均可访问</td>
+    </tr>
+  </table>
+
+  <h3 style="font-size:15px;margin:22px 0 8px">实测验证结果</h3>
+  <table>
+    <tr><th style="width:34%">验证项</th><th style="width:18%">结果</th><th>说明</th></tr>
+    <tr><td>服务启动 / 健康检查</td><td class="ok">通过</td><td><code>/health</code> 返回 <code>{"status":"ok"}</code>，<code>/docs</code> 200，三个本地模型预热成功</td></tr>
+    <tr><td>数据库迁移</td><td class="ok">通过</td><td>12 张表就绪，启动迁移幂等补齐字段</td></tr>
+    <tr><td>登录鉴权</td><td class="ok">通过</td><td>演示账号 <code>student01 / 123456</code>，bcrypt 校验 + JWT 解码 + <code>/auth/me</code> 均正常</td></tr>
+    <tr><td>知识库导入</td><td class="ok">通过</td><td>1 篇 Markdown → 20 个 chunk，双向量写入 <code>knowledge_domain</code></td></tr>
+    <tr><td>混合检索 + 精排</td><td class="ok">通过</td><td>提问“大模型微调的主要方式” → top1 置信度 <b>0.9888</b>，正确命中对应章节</td></tr>
+    <tr><td>统一入口 SSE</td><td class="ok">通过</td><td>“你好”走规则拦截，零 Token 返回模板回复；真实提问路由到 QA 后因 Key 失效在生成环节报 error</td></tr>
+    <tr><td>大模型生成</td><td class="bad">阻塞</td><td>API Key 失效，路由判断、RAG 生成、简历结构化抽取都不可用</td></tr>
+  </table>
+</section>
+
+<!-- ============ 8. 结论 ============ -->
+<section>
+  <h2><span class="no">8</span>架构评价与未完成项</h2>
+  <p class="sub">这套代码在同类项目中属于完成度偏高的，但也有明显缺口。</p>
+
+  <table>
+    <tr><th style="width:22%">维度</th><th>结论</th></tr>
+    <tr><td>分层</td><td class="ok">清晰。接口 / 编排 / Agent / 能力 / 数据五层职责分明，Orchestrator 图懒加载 + 单例，扩展新 Agent 只需加分支 + build 函数。</td></tr>
+    <tr><td>RAG 质量</td><td class="ok">到位。BGE-M3 双向量混合检索 + CrossEncoder 精排 + 0.75 置信度闸门 + HyDE/多查询改写 + Contextual RAG 建库，这一套在同规模项目里少见。</td></tr>
+    <tr><td>降级设计</td><td class="ok">三层兜底（重试 → 降级 → 友好文案），且模型预热、迁移失败都不阻断启动，工程意识在线。</td></tr>
+    <tr><td>可观测</td><td class="warn">只有结构化日志（structlog 风格 key=value），没有链路追踪、没有指标；SSE 的 progress 事件勉强算轻量可观测。</td></tr>
+    <tr><td>记忆</td><td class="warn">MemorySaver 是进程内内存，重启即丢；requirements 里预装了 <code>langgraph-checkpoint-postgres</code> 但还没接上。</td></tr>
+    <tr><td>功能完整性</td><td class="bad">4 个 Agent 只实现了 2 个（QA、简历）。练习批改、模拟面试只有前端页面 + 数据库表，<code>orchestrator</code> 里对应分支是注释状态。</td></tr>
+    <tr><td>安全</td><td class="warn">CORS <code>allow_origins=["*"]</code> 且 <code>allow_credentials=True</code>；JWT 有效期满 7 天无刷新机制；MCP Server 无鉴权（同进程内网访问）。</td></tr>
+    <tr><td>部署</td><td class="warn">compose 只覆盖中间件，后端/前端仍需手工启动；镜像未固定 digest，Milvus 用 <code>latest</code>/<code>v2.4.0</code> 混搭。</td></tr>
+  </table>
+</section>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,50 @@
+# ── 环境与凭据 ────────────────────────────────────────────────
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# ── Python ───────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.coverage
+
+# ── Node / 前端 ───────────────────────────────────────────────
+node_modules/
+dist/
+dist-ssr/
+.vite/
+*.local
+
+# ── 运行产物 ──────────────────────────────────────────────────
+uploads/
+logs/
+*.log
+docs/_preview*.png
+docs/_*.png
+qa问答系统.png
+简历审查流程图.png
+
+# ── 模型权重（体积过大，不入库；按 README 自行下载或放置）─────────
+models/
+*.safetensors
+*.bin
+*.pt
+*.pth
+*.onnx
+
+# ── 数据文件（含个人信息的样本，不入库）─────────────────────────
+files/*.pdf
+*.db
+*.sqlite
+*.sqlite3
+
+# ── 编辑器 / 系统 ─────────────────────────────────────────────
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
