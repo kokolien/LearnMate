@@ -415,6 +415,17 @@ learnmate/
 - 本地模型权重：`bge-m3`、`bge-reranker-large`、微调后的 `my_minilm`
 - DeepSeek API Key
 
+> **模型权重不随仓库提供**（合计约 4.7GB，已加入 `.gitignore`）。请自行从 HuggingFace / ModelScope 下载后放到 `models/` 下：
+>
+> | 目录 | 模型 |
+> |---|---|
+> | `models/bge-m3` | [BAAI/bge-m3](https://huggingface.co/BAAI/bge-m3) |
+> | `models/bge-reranker-large` | [BAAI/bge-reranker-large](https://huggingface.co/BAAI/bge-reranker-large) |
+> | `models/classifier/all-MiniLM-L6-v2` | 基座分类模型 |
+> | `models/my_minilm` | 本项目微调后的意图分类模型（可用 `scripts/` 下的训练脚本重新生成） |
+>
+> 路径写在 `.env.local` 的 `BGE_M3_MODEL_PATH` 等变量里，支持绝对路径或相对项目根（如 `./models/bge-m3`）。
+
 ### 1. 基础设施
 
 ```bash
