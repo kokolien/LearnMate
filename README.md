@@ -38,9 +38,9 @@
 | 统一 AI 助手（入口路由 + SSE） | `api/v1/unified_chat.py` | `UnifiedChatView` | — | ✅ 可用 |
 | 智能问答（RAG） | `agents/qa`（10 节点） | `qa/QAChatView` | `qa_sessions`、`knowledge_pending_queue` | ✅ 可用 |
 | 简历诊断 | `agents/resume`（8 节点） | `resume/*` | `resume_reviews` | ✅ 可用 |
-| 练习批改 | `agents/exam`（9 节点） | `exam/*`、`teacher/ExamReviewView` | `exams`、`questions`、`scoring_points`、`exam_submissions`、`exam_reviews` | 已接入，待联调 |
-| 模拟面试 | `agents/interview` | `interview/*` | `interview_questions`、`interview_sessions` | 已接入，待联调 |
-| 知识缺口处理 | `api/v1/knowledge.py` | `teacher/KnowledgePendingView` | `knowledge_pending_queue` | 已接入，待联调 |
+| 练习批改 | `agents/exam`（9 节点） | `exam/*`、`teacher/ExamReviewView` | `exams`、`questions`、`scoring_points`、`exam_submissions`、`exam_reviews` | ✅ 已接入 |
+| 模拟面试 | `agents/interview` | `interview/*` | `interview_questions`、`interview_sessions` | ✅ 已接入 |
+| 知识缺口处理 | `api/v1/knowledge.py` | `teacher/KnowledgePendingView` | `knowledge_pending_queue` | ✅ 已接入 |
 
 > 统一助手通过引导卡片打开练习、简历和面试页面。教师复核及知识缺口接口仅允许同租户的 `teacher`、`admin` 访问。
 
