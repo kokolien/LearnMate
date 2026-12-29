@@ -36,8 +36,8 @@
 | 智能问答（RAG） | `agents/qa`（10 节点） | `qa/QAChatView` | `qa_sessions`、`knowledge_pending_queue` | ✅ 可用 |
 | 简历诊断 | `agents/resume`（8 节点） | `resume/*` | `resume_reviews` | ✅ 可用 |
 | 练习批改 | ❌ 未实现 | `exam/*`、`teacher/ExamReviewView` | `exams`、`questions`、`exam_submissions`、`exam_reviews`… | ⚠️ 仅表 + 页面 |
-| 模拟面试 | ❌ 未实现 | `interview/*` | `interview_questions`、`interview_sessions` | ⚠️ 仅表 + 页面 |
-| 管理员端（知识缺口处理） | ❌ 未实现 | `teacher/KnowledgePendingView` | `knowledge_pending_queue` | ⚠️ 仅表 + 页面 |
+| 模拟面试 | ❌ 未实现 | `interview/*` | `interview_questions`、`interview_sessions` | ✅ 可用 |
+| 管理员端（知识缺口处理） | ❌ 未实现 | `teacher/KnowledgePendingView` | `knowledge_pending_queue` | ✅ 可用 |
 
 > `backend/core/orchestrator.py` 中 `EXAM` / `INTERVIEW` 分支目前是注释状态，调用会返回空图。
 
