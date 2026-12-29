@@ -68,3 +68,9 @@ async def get_current_user(
         raise credentials_exception
 
     return {"user_id": user_id, "role": role, "tenant_id": tenant_id}
+
+
+async def require_teacher(user: dict = Depends(get_current_user)) -> dict:
+    if user["role"] not in {"teacher", "admin"}:
+        raise HTTPException(status_code=403, detail="需要教师或管理员权限")
+    return user

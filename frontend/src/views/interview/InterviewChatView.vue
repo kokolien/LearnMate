@@ -194,7 +194,7 @@ async function sendMessage() {
           messages.value[streamBubbleIndex].content = meta.reply
         }
 
-        const replyContent = messages.value[streamBubbleIndex]?.content ?? ''
+
 
         if (meta.is_finished) {
           isFinished.value = true
@@ -211,7 +211,9 @@ async function sendMessage() {
         if (streamBubbleIndex !== -1 && !messages.value[streamBubbleIndex]?.content) {
           messages.value.splice(streamBubbleIndex, 1)
         }
-        ElMessage.error('发送失败，请重试')
+        messages.value.pop()
+        inputText.value = text
+        ElMessage.error(_err.message || '发送失败，请重试')
         loading.value = false
         await scrollToBottom()
         resolve()
@@ -243,23 +245,19 @@ async function scrollToBottom() {
 
 // ── 生命周期 ──────────────────────────────────────────────────
 onMounted(async () => {
-  const openingMessage = (history.state as any)?.openingMessage
-  if (openingMessage) {
-    messages.value.push({ role: 'assistant', content: openingMessage })
-  }
-
+  loading.value = true
   try {
-    const res = await client.get(`/interview/sessions/${sessionId}/report`, {
-      validateStatus: (s: number) => s < 500,
-    })
-    if (res.status === 200 && res.data?.overall_score) {
-      isFinished.value = true
-      report.value = res.data
-      currentStage.value = 'finished'
-    }
-  } catch { /* ignore */ }
+    const { data } = await client.get(`/interview/sessions/${sessionId}`)
+    messages.value = data.messages
+    currentStage.value = data.current_stage
+    totalTurns.value = data.total_turns
+    isFinished.value = data.status === 'finished'
+    if (isFinished.value) await fetchReport()
+    await scrollToBottom()
+  } finally {
+    loading.value = false
+  }
 })
-
 </script>
 
 <style scoped>

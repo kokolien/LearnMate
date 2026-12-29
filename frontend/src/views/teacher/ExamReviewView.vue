@@ -267,7 +267,7 @@ async function confirmReview() {
 
     // 只提交实际改动的题目
     const changedMods = questions
-      .filter(q => scoreChanged(q))
+      .filter(q => scoreChanged(q) || modifications[q.question_id].comment.trim())
       .map(q => ({
         question_id: q.question_id,
         new_score:   modifications[q.question_id].new_score,

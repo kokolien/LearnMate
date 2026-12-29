@@ -3,18 +3,15 @@
 
 from __future__ import annotations
 
-import asyncio
 from enum import Enum
 from typing import Any, Optional
 from pydantic import BaseModel, Field
-from langchain_core.messages import HumanMessage, AIMessage
+from langchain_core.messages import HumanMessage
 
 from backend.core.logger import get_logger
 from backend.core.retry import with_retry          # 重试降级装饰器（来自 3.5，不在本章重讲）
 from backend.core.exceptions import (               # 统一异常体系（来自 3.3，不在本章重讲）
-    AgentExecutionError,
     PipelineError,
-    IntentRouteError,
 )
 
 logger = get_logger(__name__)
@@ -106,14 +103,12 @@ class Orchestrator:
                 self._agent_graphs[agent_type] = build_qa_graph()
 
             elif agent_type == AgentType.EXAM:
-                # from backend.agents.exam.graph import build_exam_graph      # 第 6 章
-                # self._agent_graphs[agent_type] = build_exam_graph()
-                pass
+                from backend.agents.exam.graph import build_exam_graph      # 第 6 章
+                self._agent_graphs[agent_type] = build_exam_graph()
 
             elif agent_type == AgentType.INTERVIEW:
-                # from backend.agents.interview.graph import build_interview_graph  # 第 7 章
-                # self._agent_graphs[agent_type] = build_interview_graph()
-                pass
+                from backend.agents.interview.graph import build_interview_graph  # 第 7 章
+                self._agent_graphs[agent_type] = build_interview_graph()
 
             else:
                 raise ValueError(f"未知 AgentType: {agent_type}")
@@ -340,4 +335,3 @@ def get_orchestrator() -> Orchestrator:
     if _orchestrator_instance is None:                   # 第一次调用才创建
         _orchestrator_instance = Orchestrator()
     return _orchestrator_instance                        # 之后都返回同一个实例
-

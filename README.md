@@ -2,7 +2,7 @@
 
 面向 IT 技术学习场景的多 Agent 学习助手：把「技术答疑、练习批改、简历诊断、模拟面试」四类学习任务，拆成由 LangGraph 编排的多个专业 Agent，由一个统一入口按用户意图自动路由。
 
-当前仓库实现了其中 **2 个 Agent（智能问答、简历诊断）**，其余两个保留了完整的前端页面与数据库表，后端 Agent 尚未接入（详见[功能状态](#功能状态)）。
+仓库包含**智能问答、练习批改、简历诊断、模拟面试**四个 Agent。教师和管理员可复核练习、跟进问答中发现的知识缺口。
 
 ---
 
@@ -17,6 +17,9 @@
   - [2. QA Agent：三层意图识别 + 四种检索策略](#2-qa-agent三层意图识别--四种检索策略)
   - [3. 简历诊断 Agent：8 节点线性流水线](#3-简历诊断-agent8-节点线性流水线)
   - [4. 知识库构建：离线 ETL](#4-知识库构建离线-etl)
+  - [5. 练习批改与教师复核](#5-练习批改与教师复核)
+  - [6. 模拟面试](#6-模拟面试)
+  - [7. 知识缺口处理](#7-知识缺口处理)
 - [混合检索与精排细节](#混合检索与精排细节)
 - [数据模型](#数据模型)
 - [目录结构](#目录结构)
@@ -30,16 +33,16 @@
 
 ## 功能状态
 
-| 模块 | 后端 Agent | 前端页面 | 数据表 | 状态 |
+| 模块 | 后端实现 | 前端页面 | 数据表 | 状态 |
 |---|---|---|---|---|
 | 统一 AI 助手（入口路由 + SSE） | `api/v1/unified_chat.py` | `UnifiedChatView` | — | ✅ 可用 |
 | 智能问答（RAG） | `agents/qa`（10 节点） | `qa/QAChatView` | `qa_sessions`、`knowledge_pending_queue` | ✅ 可用 |
 | 简历诊断 | `agents/resume`（8 节点） | `resume/*` | `resume_reviews` | ✅ 可用 |
-| 练习批改 | ❌ 未实现 | `exam/*`、`teacher/ExamReviewView` | `exams`、`questions`、`exam_submissions`、`exam_reviews`… | ⚠️ 仅表 + 页面 |
-| 模拟面试 | ❌ 未实现 | `interview/*` | `interview_questions`、`interview_sessions` | ✅ 可用 |
-| 管理员端（知识缺口处理） | ❌ 未实现 | `teacher/KnowledgePendingView` | `knowledge_pending_queue` | ✅ 可用 |
+| 练习批改 | `agents/exam`（9 节点） | `exam/*`、`teacher/ExamReviewView` | `exams`、`questions`、`scoring_points`、`exam_submissions`、`exam_reviews` | 已接入，待联调 |
+| 模拟面试 | `agents/interview` | `interview/*` | `interview_questions`、`interview_sessions` | 已接入，待联调 |
+| 知识缺口处理 | `api/v1/knowledge.py` | `teacher/KnowledgePendingView` | `knowledge_pending_queue` | 已接入，待联调 |
 
-> `backend/core/orchestrator.py` 中 `EXAM` / `INTERVIEW` 分支目前是注释状态，调用会返回空图。
+> 统一助手通过引导卡片打开练习、简历和面试页面。教师复核及知识缺口接口仅允许同租户的 `teacher`、`admin` 访问。
 
 ---
 
@@ -79,7 +82,7 @@ flowchart TB
     end
 
     subgraph L2["接口层 · FastAPI"]
-        B1["/api/v1 总路由<br/>auth · resume · qa · chat"]
+        B1["/api/v1 总路由<br/>auth · resume · qa · chat · exam · interview · knowledge"]
         B2["JWT 鉴权依赖<br/>get_current_user"]
         B3["SSE 流式响应"]
         B4["lifespan<br/>迁移 · 模型预热 · MCP 生命周期"]
@@ -96,7 +99,8 @@ flowchart TB
     subgraph L4["Agent 层 · LangGraph"]
         D1["QA Agent<br/>10 节点 · 3 组条件边"]
         D2["简历诊断 Agent<br/>8 节点线性链"]
-        D3["练习 / 面试 Agent<br/>未实现"]
+        D3["练习批改 · 教师复核"]
+        D4["模拟面试 · 评估报告"]
     end
 
     subgraph L5["能力层 · 进程内单例"]
@@ -126,6 +130,10 @@ flowchart TB
     D2 --> E1
     D1 --> F2
     D2 --> F1
+    B1 --> D3 & D4
+    B1 -->|知识缺口处理| F1
+    D3 --> E1 & E5 & F1
+    D4 --> E1 & F1
     E2 --> F2
     F2 --- F3
 ```
@@ -314,6 +322,26 @@ Contextual RAG 是相对普通 RAG 的关键差异：切块后容易丢上下文
 
 ---
 
+### 5. 练习批改与教师复核
+
+在项目根目录执行 `python -m scripts.seed_standard_exam` 可为 `tenant_default` 添加 Java 示例卷。练习编号为 `e0000001-0000-0000-0000-000000000001`，重复执行会跳过已有试卷。
+
+学员输入编号并上传不超过 20 MB 的 `.docx`。每题用独立段落写题号（如「第1题」），下一段写答案（如「答：A」）。系统按题号匹配试卷，客观题比对答案，简答题按得分点评分，代码题由模型评审，不执行提交的代码。
+
+批改流程从 `ai_processing` 进入 `pending_review`，在教师复核节点暂停。教师可以调整分数、填写批注或直接确认，发布后学员可查看逐题结果和薄弱点。批改失败时状态回到 `submitted`，允许重新交卷。
+
+### 6. 模拟面试
+
+选择目标岗位，可关联本人已完成的简历诊断。面试从自我介绍开始，依次进入技术基础、项目深挖和总结。模型参考同租户的岗位题和通用题，题库为空时根据岗位和对话提问。第六次回答后自动生成报告，也可点击「结束面试」提前结束。
+
+会话历史和阶段保存在 `interview_sessions.summary`，可从列表继续。SSE 接口通过 `done` 事件返回整轮回复，失败时发送 `error`。报告包含总分、分项评价、优势、改进建议和复习主题。
+
+### 7. 知识缺口处理
+
+教师和管理员在「知识待补充」中按状态查看问题和置信度。补充资料并更新知识库后，将问题标记为已解决；重复或无关问题可以忽略。系统记录处理人和时间，标记操作本身不会修改 Milvus 索引。
+
+---
+
 ## 混合检索与精排细节
 
 `backend/core/reranker.py: retrieve()` —— 向量化 → 混合召回（粗排）→ 精排，调用方只传文本。
@@ -376,9 +404,11 @@ learnmate/
 │   ├── dependencies.py         # DB 会话、JWT 鉴权依赖
 │   ├── api/
 │   │   ├── router.py           # /api/v1 总路由
-│   │   └── v1/                 # auth · resume · qa · unified_chat
+│   │   └── v1/                 # auth · resume · qa · unified_chat · exam · interview · knowledge
 │   ├── agents/
 │   │   ├── qa/                 # state · nodes(834 行) · graph · prompts
+│   │   ├── exam/               # Word 解析、三类题型批改、教师复核
+│   │   ├── interview/          # 阶段推进、提问、评估
 │   │   └── resume/             # state · nodes · graph · prompts
 │   ├── core/
 │   │   ├── orchestrator.py     # 单 Agent / Pipeline 编排
@@ -397,6 +427,7 @@ learnmate/
 │   ├── init_milvus.py          # 建集合 + 索引
 │   ├── build_knowledge_base.py # 建库 ETL
 │   ├── init_pg_db.sql          # 建表
+│   ├── seed_standard_exam.py   # Java 示例卷和得分点
 │   └── seed_data.py            # 种子数据
 ├── models/                     # 本地模型权重（classifier / my_minilm）
 ├── files/                      # 待入库的原始文档
@@ -537,6 +568,16 @@ VALUES ('tenant_default','<username>','<username>@example.local','<bcrypt-hash>'
 | GET | `/resume/reviews/{review_id}` | 查询单份诊断报告 |
 | GET | `/resume/reviews` | 当前用户诊断列表 |
 | DELETE | `/resume/reviews/{review_id}` | 删除诊断记录 |
+| POST | `/exam/submit` | 提交练习，返回 202 和提交编号 |
+| GET | `/exam/my-submissions`、`/exam/my-submissions/{submission_id}` | 本人提交列表和批改结果 |
+| GET | `/exam/pending-reviews`、`/exam/submissions/{submission_id}/review` | 教师待复核列表和详情 |
+| POST | `/exam/submissions/{submission_id}/confirm` | 确认或修改后发布 |
+| POST / GET | `/interview/sessions` | 新建面试 / 查看本人会话 |
+| GET | `/interview/sessions/{session_id}` | 恢复面试历史和当前阶段 |
+| POST | `/interview/sessions/{session_id}/chat`、`/interview/sessions/{session_id}/chat/stream` | 提交回答，返回 JSON 或 SSE |
+| GET | `/interview/sessions/{session_id}/report` | 查看面试报告 |
+| GET | `/knowledge/pending` | 按 status、page、size 查询知识缺口 |
+| PATCH | `/knowledge/pending/{item_id}` | 将待处理问题标记为 resolved 或 dismissed |
 | GET | `/health` | 健康检查 |
 | POST | `/mcp/kb/mcp/` | MCP：知识库检索工具 `search_knowledge_base`（无鉴权，同进程内网调用） |
 | POST | `/mcp/web-search/mcp/` | MCP：联网搜索工具 `web_search`（Tavily 优先，DuckDuckGo 兜底） |
@@ -567,7 +608,7 @@ VALUES ('tenant_default','<username>','<username>@example.local','<bcrypt-hash>'
 
 | 项 | 现状 | 影响 |
 |---|---|---|
-| 练习 / 面试 Agent | 未实现，仅有表与页面 | 前端点进去无数据 |
+| 练习复核 | 未发布的批改依赖进程内检查点 | 单进程使用，重启后可能无法继续复核；已发布成绩存入 PostgreSQL |
 | 记忆持久化 | `MemorySaver` 进程内内存，重启即丢 | 生产需换 `AsyncPostgresSaver`（依赖已预装） |
 | CORS | `allow_origins=["*"]` + `allow_credentials=True` | 生产必须收敛到白名单 |
 | JWT | 有效期 7 天，无 refresh token、无黑名单 | 无法主动踢人下线 |
